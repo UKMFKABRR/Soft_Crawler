@@ -1,58 +1,103 @@
 # HDU pneumatic soft crawler
 
-This ROS 2 Humble package simulates the six-bellows crawler in Gazebo Classic 11 on Ubuntu 22.04. The [Gazebo recording](results/crawler_demo.mp4) shows four steps across a calibrated mat. The rear plate starts on the amber line. The turquoise line is 200 mm ahead. Small ruler ticks are 10 mm apart.
+A ROS 2 Humble package (`hdu_crawler_sim`) that simulates the six-bellows pneumatic crawler in Gazebo Classic 11 on Ubuntu 22.04.
 
-## Start the simulation
+![Soft crawler simulation in Gazebo Classic with ROS 2 Humble](results/crawler_sim_humble.gif)
 
-**On this Windows machine**, double-click `Run_Crawler.cmd`. It uses the Ubuntu-22.04 WSL distribution. The launcher builds in a dedicated Linux cache and opens Gazebo. A normal run waits three simulated seconds, crawls for four 4-second cycles, then rests. Use **Edit → Reset World** or the ROS reset command below to replay. Close the window or press Ctrl+C in its terminal to stop.
+▶ **[Simulation video (MP4)](results/crawler_sim_humble.mp4)**, recorded with ROS 2 Humble and Gazebo Classic 11 from the `/crawler/overview/image_raw/compressed` topic (`overview:=true`), default forward gait. The crawler waits 3 s, then takes four 4-second steps across a calibrated mat. The rear plate starts on the amber line. The turquoise line is 200 mm ahead. Small ruler ticks are 10 mm apart. Measured in this run: **+200.80 mm in 16 s (12.55 mm/s)**. An earlier recording with a shorter lead-in is in [results/crawler_demo.mp4](results/crawler_demo.mp4).
 
-**From Ubuntu or WSL**, run the helper from the package directory. The launcher prints the command for sourcing its workspace in a second terminal.
+## Requirements
+
+| Item | Version |
+| --- | --- |
+| OS | Ubuntu 22.04 (Jammy), native or WSL2 with WSLg |
+| ROS 2 | Humble Hawksbill |
+| Simulator | Gazebo Classic 11 with `gazebo_ros_pkgs` |
+| Build tool | colcon, CMake ≥ 3.16, a C++17 compiler |
+
+## 1. Install ROS 2 Humble and Gazebo Classic
+
+Skip any step that is already done. Follow the [official ROS 2 Humble install guide](https://docs.ros.org/en/humble/Installation/Ubuntu-Install-Debians.html) to add the ROS 2 apt repository, then install:
 
 ```bash
-cd /home/XXXX/HDU_2026/hdu_crawler_sim
-bash run.sh
+sudo apt update
+sudo apt install -y ros-humble-desktop ros-humble-gazebo-ros-pkgs \
+  ros-humble-ament-cmake-pytest python3-colcon-common-extensions \
+  python3-rosdep build-essential git
+sudo rosdep init   # only once per machine; ignore "already initialized"
+rosdep update
 ```
 
-For another experiment, close the current instance, then run one of these commands.
+Add ROS 2 Humble to every new terminal (optional but convenient):
 
 ```bash
-bash run.sh gait:=left cycles:=2
-bash run.sh gait:=right cycles:=2
-bash run.sh gait:=reverse cycles:=2
-bash run.sh course:=rubble camera:=true
-bash run.sh gui:=false fast:=true
-bash run.sh --show-args
+echo "source /opt/ros/humble/setup.bash" >> ~/.bashrc
+source ~/.bashrc
+```
+
+## 2. Create a workspace and clone the package
+
+```bash
+mkdir -p ~/softcrawler_ws/src
+cd ~/softcrawler_ws/src
+git clone https://github.com/UKMFKABRR/Soft_Crawler.git
+cd ~/softcrawler_ws
+rosdep install --from-paths src --ignore-src -y --rosdistro humble
+```
+
+The folder is called `Soft_Crawler`, but the ROS 2 package name is **`hdu_crawler_sim`**. Use the package name in all `colcon` and `ros2` commands.
+
+## 3. Build and test
+
+```bash
+source /opt/ros/humble/setup.bash
+cd ~/softcrawler_ws
+colcon build --packages-select hdu_crawler_sim --cmake-args -DCMAKE_BUILD_TYPE=Release
+colcon test --packages-select hdu_crawler_sim
+colcon test-result --verbose     # expect: 10 tests, 0 errors, 0 failures
+```
+
+The first build takes about two minutes because of the Gazebo headers.
+
+## 4. Run the simulation
+
+```bash
+source /opt/ros/humble/setup.bash
+source ~/softcrawler_ws/install/setup.bash
+ros2 launch hdu_crawler_sim crawler.launch.py
+```
+
+Gazebo opens. The default run waits three simulated seconds, crawls for four 4-second cycles (about 200 mm), then rests. Use **Edit → Reset World** or the ROS reset command below to replay. Press Ctrl+C in the terminal to stop.
+
+Other experiments (stop the current instance first):
+
+```bash
+ros2 launch hdu_crawler_sim crawler.launch.py gait:=left cycles:=2
+ros2 launch hdu_crawler_sim crawler.launch.py gait:=right cycles:=2
+ros2 launch hdu_crawler_sim crawler.launch.py gait:=reverse cycles:=2
+ros2 launch hdu_crawler_sim crawler.launch.py course:=rubble camera:=true
+ros2 launch hdu_crawler_sim crawler.launch.py gui:=false fast:=true   # headless
+ros2 launch hdu_crawler_sim crawler.launch.py --show-args
 ```
 
 The rubble course has a gap between collidable blocks. Try `cycles:=8` to drive into the obstruction beyond the gap. The model can push against obstacles and slip. Its joints allow extension and in-plane yaw only.
 
-## Build in a separate colcon workspace
+The package uses Gazebo **Classic** (`gzserver`, `gzclient`, `gazebo_ros`), not the newer Ignition/`ros_gz_sim` simulator. The Python scene generator builds a self-contained SDF world at launch from local primitives and a [Gazebo Classic model plugin](https://classic.gazebosim.org/tutorials?cat=connect_ros&tut=ros_gzplugins), so no model downloads are needed.
 
-Skip this section if using the launcher. On a machine with the ROS 2 Humble package repository configured, the following packages supply the build tools, Gazebo Classic and the ROS plugins.
+### Alternative: one-command helper
 
-```bash
-sudo apt update
-sudo apt install build-essential python3-colcon-common-extensions ros-humble-desktop \
-  ros-humble-gazebo-ros-pkgs ros-humble-ament-cmake-pytest
-```
-
-Place this package under `~/hdu_ws/src/hdu_crawler_sim`. Run the following from a fresh Ubuntu terminal.
+`run.sh` builds the package in a private cache workspace (`~/.cache/hdu_crawler_sim/…`) and launches it, passing any launch arguments through. It prints the `setup.bash` to source in a second terminal.
 
 ```bash
-source /opt/ros/humble/setup.bash
-cd ~/hdu_ws
-colcon build --packages-select hdu_crawler_sim --cmake-args -DCMAKE_BUILD_TYPE=Release
-source install/setup.bash
-colcon test --packages-select hdu_crawler_sim --return-code-on-test-failure
-colcon test-result --verbose
-ros2 launch hdu_crawler_sim crawler.launch.py
+cd ~/softcrawler_ws/src/Soft_Crawler
+bash run.sh                       # same arguments as ros2 launch, e.g. gait:=left cycles:=2
 ```
 
-The Python scene generator builds a self-contained SDF world at launch. It uses local primitives and a [Gazebo Classic model plugin](https://classic.gazebosim.org/tutorials?cat=connect_ros&tut=ros_gzplugins). It requires `gzserver`, `gzclient` and `gazebo_ros`. The `ros_gz_sim` launcher targets a different simulator.
+On Windows with an `Ubuntu-22.04` WSL distribution and ROS 2 Humble installed inside it, double-click `Run_Crawler.cmd` to do the same.
 
 ## Measure a run
 
-With the default simulation running, open a second Ubuntu terminal. Source the install path printed by the launcher, or run `source ~/hdu_ws/install/setup.bash` for the manual build. Use the same ROS domain as the simulation.
+With the default simulation running, open a second Ubuntu terminal. Run `source /opt/ros/humble/setup.bash && source ~/softcrawler_ws/install/setup.bash` (or the path printed by `run.sh`). Use the same ROS domain as the simulation.
 
 ```bash
 ros2 run hdu_crawler_sim measure --reset --csv trial.csv
@@ -84,7 +129,7 @@ The [straight-run CSV](results/straight_16s.csv) contains 401 poses at 25 Hz fro
 | `camera`, `overview` | false | Head and bench cameras. Both use OpenGL. Head camera requires `sensors:=true` |
 | `gui`, `paused`, `fast` | true, false, false | Window, start paused, unlimited real-time update rate |
 
-For live control start `bash run.sh gait:=idle`. Send one command stream at a time from the sourced second terminal. Ctrl+C stops the publisher. After one simulated second without commands the controller vents all chambers. Manual commands override the demo until a simulation reset.
+For live control start `ros2 launch hdu_crawler_sim crawler.launch.py gait:=idle`. Send one command stream at a time from the sourced second terminal. Ctrl+C stops the publisher. After one simulated second without commands the controller vents all chambers. Manual commands override the demo until a simulation reset.
 
 ```bash
 # Forward with a gentle left turn
@@ -132,7 +177,7 @@ Adjust contact and actuator constants in [actuator.hpp](src/actuator.hpp). Edit 
 
 ## Troubleshooting
 
-- If WSL has no working display, use `bash run.sh gui:=false` with both cameras off. With WSLg, use the normal desktop display. The Qt offscreen platform cannot host the Gazebo Classic window here.
+- If WSL has no working display, add `gui:=false` (with both cameras off) to the launch command. With WSLg, use the normal desktop display. The Qt offscreen platform cannot host the Gazebo Classic window here.
 - A warning that only local models are available is expected. The test bench needs no model downloads.
-- For smoother WSL camera transport, subscribe to `/crawler/overview/image_raw/compressed`. The included MP4 was captured from this stream.
+- For smoother WSL camera transport, subscribe to `/crawler/overview/image_raw/compressed`. The included MP4 and GIF were captured from this stream.
 - If another Gazebo Classic instance is using the default master, stop it or choose a different `GAZEBO_MASTER_URI` and `ROS_DOMAIN_ID` for this experiment in both terminals.
