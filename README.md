@@ -1,6 +1,6 @@
 # HDU pneumatic soft crawler
 
-This ROS 2 Humble package simulates the six-bellows HDU crawler in Gazebo Classic 11 on Ubuntu 22.04. The [Gazebo recording](results/crawler_demo.mp4) shows four steps across a calibrated mat. The rear plate starts on the amber line. The turquoise line is 200 mm ahead. Small ruler ticks are 10 mm apart.
+This ROS 2 Humble package simulates the six-bellows crawler in Gazebo Classic 11 on Ubuntu 22.04. The [Gazebo recording](results/crawler_demo.mp4) shows four steps across a calibrated mat. The rear plate starts on the amber line. The turquoise line is 200 mm ahead. Small ruler ticks are 10 mm apart.
 
 ## Start the simulation
 
@@ -9,7 +9,7 @@ This ROS 2 Humble package simulates the six-bellows HDU crawler in Gazebo Classi
 **From Ubuntu or WSL**, run the helper from the package directory. The launcher prints the command for sourcing its workspace in a second terminal.
 
 ```bash
-cd /mnt/z/ROS2/HDU_2026/hdu_crawler_sim
+cd /home/XXXX/HDU_2026/hdu_crawler_sim
 bash run.sh
 ```
 
